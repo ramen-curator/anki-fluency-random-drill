@@ -1,0 +1,20 @@
+{
+  "language": "auto",
+  "sampling_mode": "with_replacement",
+  "last_deck": "",
+  "search_filter": "",
+  "include_suspended": true,
+  "include_buried": true,
+  "include_new": true,
+  "autoplay_audio": true,
+  "window_width": 840,
+  "window_height": 620,
+  "shortcuts": {
+    "primary": "Space",
+    "primary_alt": "Return",
+    "replay_audio": "R",
+    "edit_card": "E",
+    "choose_deck": "D",
+    "menu_open": ""
+  }
+}

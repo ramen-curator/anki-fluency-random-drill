@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+meta.json
+dist/
+*.ankiaddon
+.DS_Store
+Thumbs.db
