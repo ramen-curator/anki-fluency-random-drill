@@ -50,6 +50,10 @@ Launch from **Tools → Fluency Random Drill**.
 
 All shortcuts and language preferences can be customized in **Tools → Add-ons → Fluency Random Drill → Config**.
 
+## Related Projects
+
+- **[repeated-listening](https://github.com/ramen-curator/repeated-listening)**: A zero-dependency, single-file browser trainer implementing Paul Nation's *Activity 6.1: Repeated Listening* — featuring a full pointing/quiz recognition board, browser TTS, and progressive speed/pause controls for listening decoding drills without Anki.
+
 ## License
 
 Licensed under the [GNU AGPL-3.0](LICENSE).
@@ -75,3 +79,7 @@ Licensed under the [GNU AGPL-3.0](LICENSE).
 ### 使用方法
 
 安装并重启 Anki 后，从顶部菜单栏点击 **工具 → 流利度无限随机训练** 启动。快捷键和界面语言均可在 **工具 → 插件 → 配置** 中自定义。
+
+### 相关项目
+
+- **[repeated-listening](https://github.com/ramen-curator/repeated-listening)**：无需安装 Anki 的单文件网页版流利度训练器，基于 Paul Nation《语言学习四主线》中的“活动 6.1：重复听”，提供看板指认/测验模式、浏览器离线 TTS 播报以及语速与停顿间隔的递进提速训练。
