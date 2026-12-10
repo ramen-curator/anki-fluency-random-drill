@@ -4,7 +4,7 @@ An infinite, stateless random practice add-on for Anki designed for **fluency an
 
 [中文说明](#中文说明)
 
-<img width="721" height="874" alt="image" src="https://github.com/user-attachments/assets/1da667f9-693e-4dbe-8018-a3012952c4c0" />
+<img width="480" alt="Fluency Random Drill Screenshot" src="https://github.com/user-attachments/assets/1da667f9-693e-4dbe-8018-a3012952c4c0" />
 
 ---
 
