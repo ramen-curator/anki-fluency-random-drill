@@ -29,11 +29,11 @@ Anki's native reviewer and filtered decks are built around spaced repetition (SR
 
 ### Option 1: AnkiWeb (Recommended)
 1. Open Anki → **Tools** → **Add-ons** → **Get Add-ons...**
-2. Enter code: `YOUR_ANKIWEB_CODE`
+2. Enter code: [`614246555`](https://ankiweb.net/shared/info/614246555)
 3. Restart Anki.
 
 ### Option 2: Manual Install (`.ankiaddon`)
-1. Download `fluency_random_drill.ankiaddon` from the [Releases](https://github.com/YOUR_USERNAME/anki-fluency-random-drill/releases) page.
+1. Download `fluency_random_drill.ankiaddon` from the [Releases](https://github.com/ramen-curator/anki-fluency-random-drill/releases) page.
 2. Double-click the file or use **Tools** → **Add-ons** → **Install from file...**
 3. Restart Anki.
 
