@@ -84,4 +84,4 @@ Licensed under the [GNU AGPL-3.0](LICENSE).
 
 ### 相关项目
 
-- **[repeated-listening](https://github.com/ramen-curator/repeated-listening)**：无需安装 Anki 的单文件网页版流利度训练器，基于 Paul Nation《语言学习四主线》中的“活动 6.1：重复听”，提供看板指认/测验模式、浏览器离线 TTS 播报以及语速与停顿间隔的递进提速训练。
+- **[repeated-listening](https://github.com/ramen-curator/repeated-listening)**：无需安装 Anki 的单文件网页版流利度训练器，基于 Paul Nation《学语言你需要知道什么》中的“活动 6.1：重复听”，提供看板指认/测验模式、浏览器离线 TTS 播报以及语速与停顿间隔的递进提速训练。
