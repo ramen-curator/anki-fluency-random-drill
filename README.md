@@ -4,7 +4,7 @@ A truly read-only, stateless random practice add-on for Anki — ideal for **spe
 
 [中文说明](#中文说明)
 
-<img width="480" alt="Fluency Random Drill Screenshot" src="https://github.com/user-attachments/assets/1da667f9-693e-4dbe-8018-a3012952c4c0" />
+<img width="480" alt="Fluency Random Drill Screenshot" src="https://github.com/user-attachments/assets/a115821e-60e3-4ecd-a917-d3e5ba50f191" />
 
 ---
 
