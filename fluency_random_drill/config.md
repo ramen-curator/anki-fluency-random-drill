@@ -9,9 +9,11 @@
 * **`search_filter`**: Optional Anki search syntax filter applied on top of the selected deck (e.g., `tag:jlpt`, `note:Basic`, `-tag:skip`).
 * **`include_suspended` / `include_buried` / `include_new`**: Control whether suspended, buried, or new cards are included in the drill pool.
 * **`autoplay_audio`**: Automatically play front/back audio when a card side is shown.
+* **`again_delay_min` / `again_delay_max`**: Number of intervening cards before a card marked **Again** reappears in the current session (default: `3` to `5`). Stored in memory only; never writes to `revlog`.
 * **`window_width` / `window_height`**: Remembered drill dialog size in pixels.
 * **`shortcuts`**: Keyboard shortcuts (set to `""` to disable a shortcut).
   * `primary` / `primary_alt`: Show Answer / Next Card (default: `"Space"` / `"Return"`).
+  * `again`: Mark current card as Again on the answer side to see it again soon (default: `"A"`).
   * `replay_audio`: Replay audio on the current side (default: `"R"`).
   * `edit_card`: Edit the current card's note (default: `"E"`).
   * `choose_deck`: Open the searchable deck picker dialog (default: `"D"`).
@@ -30,9 +32,11 @@
 * **`search_filter`**：附加的 Anki 搜索语法过滤条件（例如 `tag:jlpt`、`-tag:ignore`）。
 * **`include_suspended` / `include_buried` / `include_new`**：控制题库是否包含已暂停、已搁置或新卡片。
 * **`autoplay_audio`**：翻面或抽题时自动播放对应面的音频。
+* **`again_delay_min` / `again_delay_max`**：按下 **重来 (Again)** 后，间隔多少题再次出现该卡片（默认 `3` 到 `5` 题）。纯内存队列，不写入复习日志。
 * **`window_width` / `window_height`**：记忆的训练窗口宽度与高度（单位：像素）。
 * **`shortcuts`**：自定义快捷键（设为 `""` 可禁用对应快捷键）。
   * `primary` / `primary_alt`：显示答案 / 下一题（默认 `"Space"` / `"Return"`）。
+  * `again`：在背面将当前卡片加入短期重现队列，间隔几题后再练一次（默认 `"A"`）。
   * `replay_audio`：重播当前面音频（默认 `"R"`）。
   * `edit_card`：编辑当前卡片对应的笔记（默认 `"E"`）。
   * `choose_deck`：打开可搜索的牌组选择弹窗（默认 `"D"`）。

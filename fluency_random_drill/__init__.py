@@ -90,11 +90,14 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "include_buried": True,
     "include_new": True,
     "autoplay_audio": True,
+    "again_delay_min": 3,
+    "again_delay_max": 5,
     "window_width": 840,
     "window_height": 620,
     "shortcuts": {
         "primary": "Space",
         "primary_alt": "Return",
+        "again": "A",
         "replay_audio": "R",
         "edit_card": "E",
         "choose_deck": "D",
@@ -167,14 +170,18 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "refresh_btn": "Reload Pool",
         "replay_btn": "Replay Audio",
         "edit_btn": "Edit Card",
+        "again_btn": "Again",
+        "again_tooltip": "Show this card again after a few cards (in-memory only, zero revlog)",
         "show_answer_btn": "Show Answer",
         "next_card_btn": "Next Card",
         "no_cards_btn": "No Cards",
         "side_front": "Front",
         "side_back": "Back",
         "repeat_hint": " [Repeat]",
+        "again_card_hint": " [Again]",
         "round_hint": " | Round {round} ({rem} left)",
-        "status_tpl": "Pool: {pool} | Practiced: {count} | {side}{repeat}{round}",
+        "again_queue_hint": " | Again: {again}",
+        "status_tpl": "Pool: {pool} | Practiced: {count} | {side}{repeat}{again_card}{round}{again_q}",
         "empty_no_decks": "No available decks found.",
         "empty_no_cards": "No cards match the current deck and filter settings.",
         "query_error": "Invalid search filter syntax:\n{error}",
@@ -205,14 +212,18 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "refresh_btn": "刷新题库",
         "replay_btn": "重播音频",
         "edit_btn": "编辑卡片",
+        "again_btn": "重来",
+        "again_tooltip": "间隔几题后再次出现当前卡片（纯内存队列，不写入复习日志）",
         "show_answer_btn": "显示答案",
         "next_card_btn": "下一题",
         "no_cards_btn": "无可用卡片",
         "side_front": "正面",
         "side_back": "背面",
         "repeat_hint": "（连续命中同一张）",
+        "again_card_hint": "（重练）",
         "round_hint": " | 第 {round} 轮（余 {rem}）",
-        "status_tpl": "题库 {pool} 张 | 已练 {count} 题 | {side}{repeat}{round}",
+        "again_queue_hint": " | 待重练 {again}",
+        "status_tpl": "题库 {pool} 张 | 已练 {count} 题 | {side}{repeat}{again_card}{round}{again_q}",
         "empty_no_decks": "未检测到可用牌组。",
         "empty_no_cards": "当前牌组和过滤条件下没有符合条件的卡片。",
         "query_error": "搜索过滤语法无效：\n{error}",
@@ -455,7 +466,7 @@ class QuickNoteEditorDialog(QDialog):
 # ---------------------------------------------------------------------------
 
 class FluencyDrillDialog(QDialog):
-    """无状态、支持多种随机抽样策略的流利度训练窗口（零复习日志写入）。"""
+    """无状态、支持多种随机抽样策略与纯内存重练队列的训练窗口（零复习日志写入）。"""
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
@@ -474,11 +485,13 @@ class FluencyDrillDialog(QDialog):
         self.card_ids: List[int] = []
         self.cycle_queue: List[int] = []
         self.cycle_round: int = 0
+        self.again_queue: List[Tuple[int, int]] = []  # [(due_step, cid), ...]
         self.current_cid: Optional[int] = None
         self.current_card: Optional[Card] = None
         self.is_answer_shown: bool = False
         self.drill_count: int = 0
         self.repeated_last: bool = False
+        self.from_again: bool = False
 
         self._shortcuts: List[QShortcut] = []
         self._theme_hook_registered = False
@@ -584,6 +597,7 @@ class FluencyDrillDialog(QDialog):
         sc = self.cfg.get("shortcuts", {})
         edit_key = str(sc.get("edit_card", "E")).strip()
         replay_key = str(sc.get("replay_audio", "R")).strip()
+        again_key = str(sc.get("again", "A")).strip()
 
         edit_label = (
             f"{self.tr('edit_btn')} ({edit_key})" if edit_key else self.tr("edit_btn")
@@ -602,6 +616,17 @@ class FluencyDrillDialog(QDialog):
         self.btn_replay.setFocusPolicy(NO_FOCUS)
         self.btn_replay.clicked.connect(self.replay_audio)
         bottom_bar.addWidget(self.btn_replay)
+
+        again_label = (
+            f"{self.tr('again_btn')} ({again_key})"
+            if again_key
+            else self.tr("again_btn")
+        )
+        self.btn_again = QPushButton(again_label)
+        self.btn_again.setToolTip(self.tr("again_tooltip"))
+        self.btn_again.setFocusPolicy(NO_FOCUS)
+        self.btn_again.clicked.connect(self.mark_again_and_next)
+        bottom_bar.addWidget(self.btn_again)
 
         self.btn_action = QPushButton()
         self.btn_action.setMinimumWidth(150)
@@ -627,6 +652,7 @@ class FluencyDrillDialog(QDialog):
         _bind(sc.get("primary_alt", "Return"), self.on_primary_action)
         if str(sc.get("primary_alt", "Return")).strip().lower() == "return":
             _bind("Enter", self.on_primary_action)
+        _bind(sc.get("again", "A"), self.mark_again_and_next)
         _bind(sc.get("replay_audio", "R"), self.replay_audio)
         _bind(sc.get("edit_card", "E"), self.edit_current_card)
         _bind(sc.get("choose_deck", "D"), self.open_deck_picker)
@@ -731,6 +757,7 @@ class FluencyDrillDialog(QDialog):
         self._persist_ui_state()
         self.cycle_queue = []
         self.cycle_round = 0
+        self.again_queue = []
         self._update_controls()
 
     def _persist_ui_state(self) -> None:
@@ -769,6 +796,23 @@ class FluencyDrillDialog(QDialog):
 
         return " ".join(parts)
 
+    def _get_again_delay_bounds(self) -> Tuple[int, int]:
+        try:
+            min_d = max(1, int(self.cfg.get("again_delay_min", 3)))
+        except (TypeError, ValueError):
+            min_d = 3
+        try:
+            max_d = max(min_d, int(self.cfg.get("again_delay_max", 5)))
+        except (TypeError, ValueError):
+            max_d = max(min_d, 5)
+        return min_d, max_d
+
+    def _remove_from_again_queue(self, cid: int) -> None:
+        if self.again_queue:
+            self.again_queue = [
+                (due_at, q_cid) for due_at, q_cid in self.again_queue if q_cid != cid
+            ]
+
     def load_card_pool(self) -> None:
         stop_audio()
 
@@ -782,6 +826,7 @@ class FluencyDrillDialog(QDialog):
             self.card_ids = list(mw.col.find_cards(query))
         except Exception as err:
             self.card_ids = []
+            self.again_queue = []
             self.current_cid = None
             self.current_card = None
             self._render_empty(self.tr("query_error").format(error=str(err)))
@@ -789,11 +834,13 @@ class FluencyDrillDialog(QDialog):
 
         self.cycle_queue = []
         self.cycle_round = 0
+        self.again_queue = []
         self.current_cid = None
         self.current_card = None
         self.is_answer_shown = False
         self.drill_count = 0
         self.repeated_last = False
+        self.from_again = False
 
         if not self.card_ids:
             self._render_empty(self.tr("empty_no_cards"))
@@ -801,15 +848,43 @@ class FluencyDrillDialog(QDialog):
 
         self.draw_next_card()
 
-    def _select_next_cid(self) -> int:
+    def _select_next_cid(self) -> Tuple[int, bool]:
+        next_step = self.drill_count + 1
         mode = self.mode_combo.currentData() or "with_replacement"
 
+        # 1. 优先检查内存重练队列中是否有已到期的卡片
+        due_idx: Optional[int] = None
+        for idx, (due_at, cid) in enumerate(self.again_queue):
+            if due_at <= next_step:
+                if len(self.card_ids) > 1 and cid == self.current_cid:
+                    continue
+                due_idx = idx
+                break
+
+        if due_idx is not None:
+            _, cid = self.again_queue.pop(due_idx)
+            return cid, True
+
+        # 2. 按当前抽样模式正常抽卡
         if mode == "shuffle_cycle":
             if not self.cycle_queue:
+                # 当前轮次常规卡片抽完后，先把剩余待重练卡片出完再开下一轮
+                if self.again_queue:
+                    pick_idx = 0
+                    if len(self.again_queue) > 1:
+                        for idx, (_, cid) in enumerate(self.again_queue):
+                            if cid != self.current_cid:
+                                pick_idx = idx
+                                break
+                    _, cid = self.again_queue.pop(pick_idx)
+                    return cid, True
+
                 self.cycle_queue = list(self.card_ids)
                 random.shuffle(self.cycle_queue)
                 self.cycle_round += 1
-            return self.cycle_queue.pop()
+            cid = self.cycle_queue.pop()
+            self._remove_from_again_queue(cid)
+            return cid, False
 
         if (
             mode == "no_immediate_repeat"
@@ -819,15 +894,18 @@ class FluencyDrillDialog(QDialog):
             candidate = random.choice(self.card_ids)
             while candidate == self.current_cid:
                 candidate = random.choice(self.card_ids)
-            return candidate
+            self._remove_from_again_queue(candidate)
+            return candidate, False
 
-        return random.choice(self.card_ids)
+        candidate = random.choice(self.card_ids)
+        self._remove_from_again_queue(candidate)
+        return candidate, False
 
     def draw_next_card(self) -> None:
         if not self.card_ids or not mw.col:
             return
 
-        next_cid = self._select_next_cid()
+        next_cid, from_again = self._select_next_cid()
         try:
             card = mw.col.get_card(next_cid)
         except Exception:
@@ -836,6 +914,7 @@ class FluencyDrillDialog(QDialog):
             return
 
         self.repeated_last = next_cid == self.current_cid
+        self.from_again = from_again
         self.current_cid = next_cid
         self.current_card = card
         self.is_answer_shown = False
@@ -871,6 +950,20 @@ class FluencyDrillDialog(QDialog):
             self.show_answer()
         else:
             self.draw_next_card()
+
+    def mark_again_and_next(self) -> None:
+        if not self.card_ids or self.current_cid is None or not self.is_answer_shown:
+            return
+
+        min_d, max_d = self._get_again_delay_bounds()
+        delay = random.randint(min_d, max_d)
+        due_at = self.drill_count + delay + 1
+
+        self._remove_from_again_queue(self.current_cid)
+        self.again_queue.append((due_at, self.current_cid))
+        self.again_queue.sort(key=lambda item: item[0])
+
+        self.draw_next_card()
 
     def replay_audio(self) -> None:
         if not self.current_card:
@@ -967,20 +1060,27 @@ class FluencyDrillDialog(QDialog):
         self.btn_action.setText(self.tr("no_cards_btn"))
         self.btn_edit.setEnabled(False)
         self.btn_replay.setEnabled(False)
+        self.btn_again.setEnabled(False)
         self.btn_action.setEnabled(False)
 
     def _update_controls(self) -> None:
         has_card = self.current_card is not None
         self.btn_edit.setEnabled(has_card)
         self.btn_replay.setEnabled(has_card)
+        self.btn_again.setEnabled(has_card and self.is_answer_shown)
         self.btn_action.setEnabled(has_card)
 
         side_text = (
             self.tr("side_back") if self.is_answer_shown else self.tr("side_front")
         )
+        again_card_hint = (
+            self.tr("again_card_hint")
+            if (self.from_again and not self.is_answer_shown)
+            else ""
+        )
         repeat_hint = (
             self.tr("repeat_hint")
-            if (self.repeated_last and not self.is_answer_shown)
+            if (self.repeated_last and not self.from_again and not self.is_answer_shown)
             else ""
         )
 
@@ -991,13 +1091,21 @@ class FluencyDrillDialog(QDialog):
                 round=self.cycle_round, rem=len(self.cycle_queue)
             )
 
+        again_q_hint = (
+            self.tr("again_queue_hint").format(again=len(self.again_queue))
+            if self.again_queue
+            else ""
+        )
+
         self.status_label.setText(
             self.tr("status_tpl").format(
                 pool=len(self.card_ids),
                 count=self.drill_count,
                 side=side_text,
                 repeat=repeat_hint,
+                again_card=again_card_hint,
                 round=round_hint,
+                again_q=again_q_hint,
             )
         )
 
