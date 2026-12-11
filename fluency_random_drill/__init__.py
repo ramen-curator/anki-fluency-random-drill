@@ -487,6 +487,7 @@ class FluencyDrillDialog(QDialog):
         self._init_selected_deck()
         self._register_theme_hook()
         self.load_card_pool()
+        self.web.setFocus()
 
     def _setup_ui(self) -> None:
         main_layout = QVBoxLayout(self)
