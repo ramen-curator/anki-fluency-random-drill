@@ -43,6 +43,7 @@ except Exception:
 # ---------------------------------------------------------------------------
 
 NO_FOCUS = Qt.FocusPolicy.NoFocus if hasattr(Qt, "FocusPolicy") else Qt.NoFocus
+CLICK_FOCUS = Qt.FocusPolicy.ClickFocus if hasattr(Qt, "FocusPolicy") else Qt.ClickFocus
 USER_ROLE = Qt.ItemDataRole.UserRole if hasattr(Qt, "ItemDataRole") else Qt.UserRole
 KEY_ESCAPE = Qt.Key.Key_Escape if hasattr(Qt, "Key") else Qt.Key_Escape
 KEY_UP = Qt.Key.Key_Up if hasattr(Qt, "Key") else Qt.Key_Up
@@ -530,6 +531,7 @@ class FluencyDrillDialog(QDialog):
         row2.addWidget(QLabel(self.tr("filter_label")))
 
         self.filter_input = FilterLineEdit()
+        self.filter_input.setFocusPolicy(CLICK_FOCUS)
         self.filter_input.setPlaceholderText(self.tr("filter_placeholder"))
         self.filter_input.setText(str(self.cfg.get("search_filter", "")))
         self.filter_input.setClearButtonEnabled(True)
