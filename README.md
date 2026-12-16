@@ -4,7 +4,7 @@ A truly read-only, stateless random practice add-on for Anki — ideal for **spe
 
 [中文说明](#中文说明)
 
-<img width="480" alt="Fluency Random Drill Screenshot" src="https://github.com/user-attachments/assets/1da667f9-693e-4dbe-8018-a3012952c4c0" />
+<img width="480" alt="Fluency Random Drill Screenshot" src="https://github.com/user-attachments/assets/a115821e-60e3-4ecd-a917-d3e5ba50f191" />
 
 ---
 
@@ -13,6 +13,8 @@ A truly read-only, stateless random practice add-on for Anki — ideal for **spe
 Anki's native reviewer and Filtered Decks are tightly coupled to spaced repetition (SRS): even when rescheduling is disabled, Filtered Decks still write to `revlog`, bury interday siblings, and walk through cards without replacement.
 
 **Fluency Random Drill** opens a lightweight, **strictly read-only** practice window that works for any subject (languages, exams, medicine, coding, facts, audio reflexes). It reuses Anki's native card renderer (text, images, audio, ruby/furigana, dark mode) while leaving your scheduling algorithm (SM-2, FSRS, RWKV, etc.) and review history completely untouched.
+
+> **Note:** For active SRS cards, hiding frequent extra practice from Anki can affect FSRS/SM-2 scheduling accuracy. This add-on is primarily intended for dedicated/suspended drill decks or deliberate read-only sessions.
 
 ## Features
 
@@ -72,6 +74,8 @@ Licensed under the [GNU AGPL-3.0](LICENSE).
 ## 中文说明
 
 **流利度无限随机训练（Fluency Random Drill）** 是一款面向桌面端 Anki 的轻量级、**完全只读**的随机刷题插件。无论是外语流利度与听力反射训练，还是考前突击、专业知识与各类非语言牌组刷题，它都能作为 Anki 原生筛选牌组的真正只读替代方案——**不写入 `revlog`、不搁置兄弟卡片、不干扰任何记忆调度算法**。
+
+> **提示：** 对于日常处于活跃复习状态的 SRS 卡片，在 Anki 之外频繁额外练习而不记录日志，可能会影响 FSRS/SM-2 的排期准确度。本插件主要推荐用于独立的已暂停刷题牌组，或明确需要只读练习的场景。
 
 ### 核心特性
 
