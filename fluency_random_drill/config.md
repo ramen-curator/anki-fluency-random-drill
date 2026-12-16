@@ -18,6 +18,8 @@
   * `edit_card`: Edit the current card's note (default: `"E"`).
   * `choose_deck`: Open the searchable deck picker dialog (default: `"D"`).
   * `menu_open`: Optional global shortcut in Anki's Tools menu (e.g., `"Ctrl+Shift+D"`). Requires Anki restart after changing.
+  * `record_voice`: Record your own voice temporarily for the current card (default: `"Shift+V"`).
+  * `replay_voice`: Replay your recorded voice for the current card (default: `"V"`).
 
 ---
 
@@ -41,3 +43,5 @@
   * `edit_card`：编辑当前卡片对应的笔记（默认 `"E"`）。
   * `choose_deck`：打开可搜索的牌组选择弹窗（默认 `"D"`）。
   * `menu_open`：Anki 顶部“工具”菜单的全局启动快捷键（例如 `"Ctrl+Shift+D"`），修改后需重启 Anki 生效。
+  * `record_voice`：为当前卡片临时录音，不写入媒体库（默认 `"Shift+V"`）。
+  * `replay_voice`：回放当前卡片刚刚录制的声音（默认 `"V"`）。

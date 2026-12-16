@@ -25,17 +25,20 @@ Anki's native reviewer and Filtered Decks are tightly coupled to spaced repetiti
 * **Searchable Deck Picker (`D`):** Lists all decks with real-time multi-keyword filtering and full keyboard navigation (`↑`/`↓`, `Enter`, `Esc`).
 * **Flexible Pool Filtering:** Supports Anki search syntax (e.g., `tag:exam -tag:skip`) plus toggles for Suspended, Buried, and New cards. *(Tip: Suspend a dedicated drill deck to keep it completely out of your main review queue while still practicing it here.)*
 * **Native Rendering & Audio:** Full support for card templates, CSS, dark mode, `[sound:...]` autoplay, and one-key replay (`R`).
+* **Temporary Voice Recording (`Shift+V` / `V`):** Mirrors Anki's native reviewer voice check — press `Shift+V` to record your own voice and `V` to play it back. Recordings stay available when flipping to the answer side for easy shadowing comparison, and are stored only in temporary files (never added to `collection.media`) with automatic cleanup on the next card or when closing the window.
 * **Quick Note Edit (`E`):** Edit the current note in place and immediately re-render without leaving the drill.
 * **Bilingual UI & Persistent Settings:** Automatically switches between English and Simplified Chinese based on Anki's language setting; remembers last deck, filters, sampling mode, and window size.
 
 ## Installation
 
 ### Option 1: AnkiWeb (Recommended)
+
 1. Open Anki → **Tools** → **Add-ons** → **Get Add-ons...**
 2. Enter code: [`614246555`](https://ankiweb.net/shared/info/614246555)
 3. Restart Anki.
 
 ### Option 2: Manual Install (`.ankiaddon`)
+
 1. Download `fluency_random_drill.ankiaddon` from the [Releases](https://github.com/ramen-curator/anki-fluency-random-drill/releases) page.
 2. Double-click the file or use **Tools** → **Add-ons** → **Install from file...**
 3. Restart Anki.
@@ -49,6 +52,8 @@ Launch from **Tools → Fluency Random Drill**.
 | Show Answer / Next Card | `Space` / `Enter` |
 | Again (Show Again After a Few Cards) | `A` |
 | Replay Audio | `R` |
+| Record Own Voice (Temporary) | `Shift+V` |
+| Replay Recorded Voice | `V` |
 | Edit Current Note | `E` |
 | Open Searchable Deck Picker | `D` |
 
@@ -56,7 +61,7 @@ All shortcuts, retry delay (`again_delay_min` / `again_delay_max`), and language
 
 ## Related Projects
 
-- **[repeated-listening](https://github.com/ramen-curator/repeated-listening)**: A zero-dependency, single-file browser trainer implementing Paul Nation's *Activity 6.1: Repeated Listening* — featuring a full pointing/quiz recognition board, browser TTS, and progressive speed/pause controls for listening decoding drills without Anki.
+* **[repeated-listening](https://github.com/ramen-curator/repeated-listening)**: A zero-dependency, single-file browser trainer implementing Paul Nation's *Activity 6.1: Repeated Listening* — featuring a full pointing/quiz recognition board, browser TTS, and progressive speed/pause controls for listening decoding drills without Anki.
 
 ## License
 
@@ -79,6 +84,7 @@ Licensed under the [GNU AGPL-3.0](LICENSE).
 * **可搜索牌组选择器（快捷键 `D`）：** 仿 Anki 添加笔记界面，展开全量牌组列表并支持空格分隔的多关键字实时搜索与纯键盘选择。
 * **完整支持暂停卡与搜索过滤：** 可勾选是否包含已暂停、已搁置、新卡片，并支持标准 Anki 搜索语法（如 `tag:jlpt`）。推荐将专用刷题素材牌组全部暂停，彻底隔离日常复习队列。
 * **原生渲染与音频支持：** 完整保留多语种排版、假名注音、图片、深色模式以及音频自动播放与重播（`R`）。
+* **临时录音与回放（`Shift+V` / `V`）：** 复刻 Anki 原生复习界面的跟读自检体验——按 `Shift+V` 临时录音，按 `V` 随时回放自己的声音。正面录音后翻到背面仍会保留，方便听完原音后即时对比发音；录音仅保存在临时目录，不写入媒体库（`collection.media`），切题或关闭窗口后自动清理。
 * **训练中快捷编辑（`E`）：** 刷题时按 `E` 直接编辑当前笔记，关闭后立即刷新当前卡片。
 
 ### 使用方法
@@ -87,4 +93,4 @@ Licensed under the [GNU AGPL-3.0](LICENSE).
 
 ### 相关项目
 
-- **[repeated-listening](https://github.com/ramen-curator/repeated-listening)**：无需安装 Anki 的单文件网页版流利度训练器，基于 Paul Nation《学语言你需要知道什么》中的“活动 6.1：重复听”，提供看板指认/测验模式、浏览器离线 TTS 播报以及语速与停顿间隔的递进提速训练。
+* **[repeated-listening](https://github.com/ramen-curator/repeated-listening)**：无需安装 Anki 的单文件网页版流利度训练器，基于 Paul Nation《学语言你需要知道什么》中的“活动 6.1：重复听”，提供看板指认/测验模式、浏览器离线 TTS 播报以及语速与停顿间隔的递进提速训练。

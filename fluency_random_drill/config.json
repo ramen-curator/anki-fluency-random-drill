@@ -16,6 +16,8 @@
     "primary_alt": "Return",
     "again": "A",
     "replay_audio": "R",
+    "record_voice": "Shift+V",
+    "replay_voice": "V",
     "edit_card": "E",
     "choose_deck": "D",
     "menu_open": ""

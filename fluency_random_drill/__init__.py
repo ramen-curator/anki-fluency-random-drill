@@ -1,5 +1,7 @@
 import copy
+import inspect
 import json
+import os
 import random
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -29,8 +31,18 @@ from aqt.qt import (
 )
 from aqt.sound import av_player, play_clicked_audio
 from aqt.theme import theme_manager
-from aqt.utils import showInfo
+from aqt.utils import showInfo, tooltip
 from aqt.webview import AnkiWebView
+
+try:
+    from aqt.sound import record_audio
+except Exception:
+    record_audio = None
+
+try:
+    from anki.sound import SoundOrVideoTag
+except Exception:
+    SoundOrVideoTag = None
 
 try:
     from anki import lang as anki_lang
@@ -99,6 +111,8 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "primary_alt": "Return",
         "again": "A",
         "replay_audio": "R",
+        "record_voice": "Shift+V",
+        "replay_voice": "V",
         "edit_card": "E",
         "choose_deck": "D",
         "menu_open": "",
@@ -117,6 +131,77 @@ def stop_audio() -> None:
         av_player.clear_queue_and_maybe_interrupt()
     elif hasattr(av_player, "stop_and_clear_queue"):
         av_player.stop_and_clear_queue()
+
+
+def play_audio_file(path: str) -> None:
+    stop_audio()
+    if hasattr(av_player, "play_file"):
+        av_player.play_file(path)
+    elif SoundOrVideoTag is not None:
+        av_player.play_tags([SoundOrVideoTag(filename=path)])
+
+
+def invoke_record_audio(parent: QWidget, on_done: Callable[[str], None]) -> bool:
+    """兼容不同 Anki 版本的 aqt.sound.record_audio 签名，确保不写入媒体库。"""
+    if record_audio is None:
+        return False
+
+    try:
+        sig = inspect.signature(record_audio)
+        pos_args: List[Any] = []
+        kwargs: Dict[str, Any] = {}
+        can_bind = True
+
+        for p in sig.parameters.values():
+            if p.kind in (
+                inspect.Parameter.VAR_POSITIONAL,
+                inspect.Parameter.VAR_KEYWORD,
+            ):
+                continue
+
+            name = p.name.lower()
+            matched = True
+            if name in ("parent", "window", "widget"):
+                val: Any = parent
+            elif name == "mw":
+                val = mw
+            elif name == "col":
+                val = mw.col
+            elif name in ("save_in_media", "add_to_media", "media"):
+                val = False
+            elif name in ("on_done", "cb", "callback", "on_complete", "func"):
+                val = on_done
+            else:
+                matched = False
+
+            if matched:
+                if p.kind == inspect.Parameter.POSITIONAL_ONLY:
+                    pos_args.append(val)
+                else:
+                    kwargs[p.name] = val
+            elif p.default is inspect.Parameter.empty:
+                can_bind = False
+                break
+
+        if can_bind and (pos_args or kwargs):
+            record_audio(*pos_args, **kwargs)
+            return True
+    except Exception:
+        pass
+
+    for candidate in (
+        (parent, mw, False, on_done),
+        (parent, mw.col, False, on_done),
+        (parent, mw, on_done),
+        (parent, mw.col, on_done),
+        (parent, on_done),
+    ):
+        try:
+            record_audio(*candidate)
+            return True
+        except TypeError:
+            continue
+    return False
 
 
 def load_config() -> Dict[str, Any]:
@@ -169,6 +254,13 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "autoplay_audio": "Autoplay Audio",
         "refresh_btn": "Reload Pool",
         "replay_btn": "Replay Audio",
+        "record_btn": "Record",
+        "record_tooltip": "Record your own voice for this card (temporary, not saved to media)",
+        "replay_voice_btn": "Play Voice",
+        "replay_voice_tooltip": "Replay your recorded voice for this card",
+        "no_voice_recorded": "No voice recorded for this card yet. Press {key} to record.",
+        "no_voice_recorded_nokey": "No voice recorded for this card yet.",
+        "record_unavailable": "Voice recording is not available in this Anki version.",
         "edit_btn": "Edit Card",
         "again_btn": "Again",
         "again_tooltip": "Show this card again after a few cards (in-memory only, zero revlog)",
@@ -211,6 +303,13 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "autoplay_audio": "自动播音",
         "refresh_btn": "刷新题库",
         "replay_btn": "重播音频",
+        "record_btn": "录音",
+        "record_tooltip": "为当前卡片临时录音（不写入媒体库，切题后自动清理）",
+        "replay_voice_btn": "听录音",
+        "replay_voice_tooltip": "回放当前卡片刚刚录制的声音",
+        "no_voice_recorded": "当前卡片还没有录音，请先按 {key} 录音。",
+        "no_voice_recorded_nokey": "当前卡片还没有录音，请先点击录音按钮。",
+        "record_unavailable": "当前 Anki 版本不支持内置录音功能。",
         "edit_btn": "编辑卡片",
         "again_btn": "重来",
         "again_tooltip": "间隔几题后再次出现当前卡片（纯内存队列，不写入复习日志）",
@@ -493,6 +592,10 @@ class FluencyDrillDialog(QDialog):
         self.repeated_last: bool = False
         self.from_again: bool = False
 
+        self.recorded_voice_path: Optional[str] = None
+        self._pending_cleanup_files: List[str] = []
+        self._is_closed: bool = False
+
         self._shortcuts: List[QShortcut] = []
         self._theme_hook_registered = False
 
@@ -589,14 +692,17 @@ class FluencyDrillDialog(QDialog):
         self.web.set_bridge_command(self._on_bridge_cmd, self)
         main_layout.addWidget(self.web, 1)
 
-        # 底部状态与控制栏
-        bottom_bar = QHBoxLayout()
+        # 底部状态行（独立一行，避免窄窗口下被按钮挤压）
         self.status_label = QLabel("")
-        bottom_bar.addWidget(self.status_label, 1)
+        main_layout.addWidget(self.status_label)
 
+        # 底部操作按钮行
+        bottom_bar = QHBoxLayout()
         sc = self.cfg.get("shortcuts", {})
         edit_key = str(sc.get("edit_card", "E")).strip()
         replay_key = str(sc.get("replay_audio", "R")).strip()
+        record_key = str(sc.get("record_voice", "Shift+V")).strip()
+        replay_voice_key = str(sc.get("replay_voice", "V")).strip()
         again_key = str(sc.get("again", "A")).strip()
 
         edit_label = (
@@ -616,6 +722,30 @@ class FluencyDrillDialog(QDialog):
         self.btn_replay.setFocusPolicy(NO_FOCUS)
         self.btn_replay.clicked.connect(self.replay_audio)
         bottom_bar.addWidget(self.btn_replay)
+
+        record_label = (
+            f"{self.tr('record_btn')} ({record_key})"
+            if record_key
+            else self.tr("record_btn")
+        )
+        self.btn_record = QPushButton(record_label)
+        self.btn_record.setToolTip(self.tr("record_tooltip"))
+        self.btn_record.setFocusPolicy(NO_FOCUS)
+        self.btn_record.clicked.connect(self.record_voice)
+        bottom_bar.addWidget(self.btn_record)
+
+        replay_voice_label = (
+            f"{self.tr('replay_voice_btn')} ({replay_voice_key})"
+            if replay_voice_key
+            else self.tr("replay_voice_btn")
+        )
+        self.btn_replay_voice = QPushButton(replay_voice_label)
+        self.btn_replay_voice.setToolTip(self.tr("replay_voice_tooltip"))
+        self.btn_replay_voice.setFocusPolicy(NO_FOCUS)
+        self.btn_replay_voice.clicked.connect(self.replay_recorded_voice)
+        bottom_bar.addWidget(self.btn_replay_voice)
+
+        bottom_bar.addStretch(1)
 
         again_label = (
             f"{self.tr('again_btn')} ({again_key})"
@@ -654,6 +784,8 @@ class FluencyDrillDialog(QDialog):
             _bind("Enter", self.on_primary_action)
         _bind(sc.get("again", "A"), self.mark_again_and_next)
         _bind(sc.get("replay_audio", "R"), self.replay_audio)
+        _bind(sc.get("record_voice", "Shift+V"), self.record_voice)
+        _bind(sc.get("replay_voice", "V"), self.replay_recorded_voice)
         _bind(sc.get("edit_card", "E"), self.edit_current_card)
         _bind(sc.get("choose_deck", "D"), self.open_deck_picker)
 
@@ -680,6 +812,54 @@ class FluencyDrillDialog(QDialog):
     def _on_theme_changed(self) -> None:
         if self.current_card is not None:
             self._render_card(show_answer=self.is_answer_shown)
+
+    # -----------------------------------------------------------------------
+    # 临时录音文件清理（严禁误删用户媒体库文件）
+    # -----------------------------------------------------------------------
+
+    def _is_inside_media_dir(self, path: str) -> bool:
+        if not mw.col:
+            return False
+        try:
+            media_dir = os.path.abspath(mw.col.media.dir())
+            target = os.path.abspath(path)
+            return os.path.commonpath([media_dir, target]) == media_dir
+        except Exception:
+            return False
+
+    def _remove_temp_file(self, path: Optional[str]) -> None:
+        if not path or self._is_inside_media_dir(path):
+            return
+        try:
+            if os.path.exists(path):
+                os.unlink(path)
+        except OSError:
+            if path not in self._pending_cleanup_files:
+                self._pending_cleanup_files.append(path)
+
+    def _flush_pending_cleanup(self) -> None:
+        if not self._pending_cleanup_files:
+            return
+        remaining: List[str] = []
+        for path in self._pending_cleanup_files:
+            if self._is_inside_media_dir(path):
+                continue
+            try:
+                if os.path.exists(path):
+                    os.unlink(path)
+            except OSError:
+                remaining.append(path)
+        self._pending_cleanup_files = remaining
+
+    def _clear_recorded_voice(self) -> None:
+        old_path = self.recorded_voice_path
+        self.recorded_voice_path = None
+        self._remove_temp_file(old_path)
+        self._flush_pending_cleanup()
+
+    # -----------------------------------------------------------------------
+    # 牌组、题库与抽卡逻辑
+    # -----------------------------------------------------------------------
 
     def _get_available_decks(self) -> List[Tuple[str, str]]:
         items: List[Tuple[str, str]] = [(self.tr("all_decks"), ALL_DECKS_TOKEN)]
@@ -721,14 +901,14 @@ class FluencyDrillDialog(QDialog):
 
         deck_key = str(self.cfg.get("shortcuts", {}).get("choose_deck", "D")).strip()
         if deck_key:
-            tooltip = self.tr("deck_btn_tooltip").format(
+            tooltip_text = self.tr("deck_btn_tooltip").format(
                 deck=self.selected_deck_label, key=deck_key
             )
         else:
-            tooltip = self.tr("deck_btn_tooltip_nokey").format(
+            tooltip_text = self.tr("deck_btn_tooltip_nokey").format(
                 deck=self.selected_deck_label
             )
-        self.btn_deck.setToolTip(tooltip)
+        self.btn_deck.setToolTip(tooltip_text)
 
     def open_deck_picker(self) -> None:
         if not mw.col:
@@ -815,6 +995,7 @@ class FluencyDrillDialog(QDialog):
 
     def load_card_pool(self) -> None:
         stop_audio()
+        self._clear_recorded_voice()
 
         if not mw.col:
             self.card_ids = []
@@ -905,6 +1086,9 @@ class FluencyDrillDialog(QDialog):
         if not self.card_ids or not mw.col:
             return
 
+        stop_audio()
+        self._clear_recorded_voice()
+
         next_cid, from_again = self._select_next_cid()
         try:
             card = mw.col.get_card(next_cid)
@@ -923,7 +1107,6 @@ class FluencyDrillDialog(QDialog):
         self._render_card(show_answer=False)
         self._update_controls()
 
-        stop_audio()
         if self.chk_autoplay.isChecked():
             tags = card.question_av_tags()
             if tags:
@@ -933,6 +1116,7 @@ class FluencyDrillDialog(QDialog):
         if not self.current_card:
             return
 
+        # 翻到背面时保留当前卡片的录音，便于听原音后按 V 对比发音
         self.is_answer_shown = True
         self._render_card(show_answer=True)
         self._update_controls()
@@ -979,6 +1163,65 @@ class FluencyDrillDialog(QDialog):
 
         if tags:
             av_player.play_tags(tags)
+
+    def record_voice(self) -> None:
+        if not self.current_card or not mw.col:
+            return
+
+        stop_audio()
+        target_step = self.drill_count
+        target_cid = self.current_cid
+
+        def _on_done(path: str) -> None:
+            self._on_voice_recorded(path, target_step, target_cid)
+
+        ok = invoke_record_audio(self, _on_done)
+        if not ok:
+            tooltip(self.tr("record_unavailable"), parent=self)
+
+    def _on_voice_recorded(
+        self, path: str, target_step: int, target_cid: Optional[int]
+    ) -> None:
+        if not path:
+            return
+
+        # 窗口已关闭或已切换至其他卡片时，丢弃并清理临时文件
+        if (
+            self._is_closed
+            or self.drill_count != target_step
+            or self.current_cid != target_cid
+        ):
+            self._remove_temp_file(path)
+            return
+
+        old_path = self.recorded_voice_path
+        self.recorded_voice_path = path
+        if old_path and old_path != path:
+            self._remove_temp_file(old_path)
+
+        self._update_controls()
+        self.web.setFocus()
+        # 与 Anki 原生 Shift+V 行为一致：录完后自动回放一遍
+        self.replay_recorded_voice()
+
+    def replay_recorded_voice(self) -> None:
+        if not self.current_card:
+            return
+
+        if not self.recorded_voice_path or not os.path.exists(self.recorded_voice_path):
+            self.recorded_voice_path = None
+            self._update_controls()
+            record_key = str(
+                self.cfg.get("shortcuts", {}).get("record_voice", "Shift+V")
+            ).strip()
+            if record_key:
+                msg = self.tr("no_voice_recorded").format(key=record_key)
+            else:
+                msg = self.tr("no_voice_recorded_nokey")
+            tooltip(msg, parent=self)
+            return
+
+        play_audio_file(self.recorded_voice_path)
 
     def edit_current_card(self) -> None:
         if not self.current_card or self.current_cid is None or not mw.col:
@@ -1060,13 +1303,20 @@ class FluencyDrillDialog(QDialog):
         self.btn_action.setText(self.tr("no_cards_btn"))
         self.btn_edit.setEnabled(False)
         self.btn_replay.setEnabled(False)
+        self.btn_record.setEnabled(False)
+        self.btn_replay_voice.setEnabled(False)
         self.btn_again.setEnabled(False)
         self.btn_action.setEnabled(False)
 
     def _update_controls(self) -> None:
         has_card = self.current_card is not None
+        has_voice = bool(
+            self.recorded_voice_path and os.path.exists(self.recorded_voice_path)
+        )
         self.btn_edit.setEnabled(has_card)
         self.btn_replay.setEnabled(has_card)
+        self.btn_record.setEnabled(has_card and record_audio is not None)
+        self.btn_replay_voice.setEnabled(has_card and has_voice)
         self.btn_again.setEnabled(has_card and self.is_answer_shown)
         self.btn_action.setEnabled(has_card)
 
@@ -1137,7 +1387,9 @@ class FluencyDrillDialog(QDialog):
                         av_player.play_tags([tags[idx]])
 
     def closeEvent(self, event) -> None:
+        self._is_closed = True
         stop_audio()
+        self._clear_recorded_voice()
         self._persist_ui_state()
 
         if self._theme_hook_registered and hasattr(gui_hooks, "theme_did_change"):
